@@ -1,24 +1,18 @@
 """
-Benchmark harness.  Usage (from project folder):
-    python3 bench/benchmark.py            # full run (~2-4 min)
-    python3 bench/benchmark.py --quick    # smoke run
+Speed test. Run from the project folder:
+    python3 bench/benchmark.py        (takes about 1-2 minutes)
+
+For each data set and size n, it runs each algorithm 5 times and keeps
+the MEDIAN time (the middle one, so one slow run does not matter).
+It also records memory, number of distance checks, and whether the
+answer matches brute force.
 
 Writes:
-    results/raw_timings.csv    every single run (raw evidence)
-    results/summary.csv        median / min / max per (dataset, n, algorithm)
-    results/environment.txt    hardware + software context
-Then run bench/plot.py to draw the graphs.
-
-Method:
-  * same input list is given to every algorithm (fair comparison)
-  * time.perf_counter, 5 repeats, report MEDIAN (robust to OS noise)
-  * gc disabled during timing; validation is NOT timed (validate_input=False)
-  * peak memory measured in a separate tracemalloc run (tracemalloc slows code)
-  * every fast result is checked against brute force when n <= BRUTE_MAX,
-    and fast algorithms are cross-checked against each other above that.
+    results/raw_timings.csv   every single run
+    results/summary.csv       one row per (data set, n, algorithm)
+    results/environment.txt   which computer and Python were used
 """
 import csv
-import gc
 import os
 import platform
 import statistics
@@ -29,94 +23,72 @@ import tracemalloc
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "src"))
-from closest_pair import ALGORITHMS, validate  # noqa: E402
+from closest_pair import brute_force, divide_conquer  # noqa: E402
 import generators as G  # noqa: E402
 
-OUT = os.path.join(HERE, "..", "results")
+RESULTS = os.path.join(HERE, "..", "results")
 REPEATS = 5
-BRUTE_MAX = 3200
-
-SIZES = [8, 16, 32, 64, 128, 256, 512, 1000, 2000, 3200,
-         5000, 10000, 20000, 50000, 100000, 200000]
-DATASETS = ["uniform", "clustered", "vertical_line", "lattice"]
-
-
-def env_info():
-    try:
-        cpu = subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"],
-                                      text=True).strip()
-    except Exception:
-        cpu = platform.processor()
-    return {
-        "cpu": cpu,
-        "os": platform.platform(),
-        "python": sys.version.split()[0],
-        "implementation": platform.python_implementation(),
-        "repeats": REPEATS,
-        "timer": "time.perf_counter, gc disabled",
-    }
+SIZES = [8, 16, 32, 64, 128, 256, 500, 1000, 2000, 5000, 10000, 50000, 100000]
+BRUTE_MAX = 2000          # brute force is too slow above this
+DATASETS = {
+    "uniform": lambda n: G.uniform(n, 42),
+    "vertical_line": lambda n: G.vertical_line(n, 42),
+}
+ALGORITHMS = {"brute": brute_force, "dc": divide_conquer}
 
 
-def time_once(fn, pts):
-    gc.collect(); gc.disable()
-    t0 = time.perf_counter()
-    r = fn(pts, validate_input=False)
-    t1 = time.perf_counter()
-    gc.enable()
-    return t1 - t0, r
+def main():
+    os.makedirs(RESULTS, exist_ok=True)
+    with open(os.path.join(RESULTS, "environment.txt"), "w") as f:
+        f.write("machine: %s %s\n" % (platform.system(), platform.machine()))
+        try:   # Mac: real chip name, e.g. "Apple M4"
+            chip = subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"], text=True).strip()
+        except Exception:
+            chip = platform.processor() or "unknown"
+        f.write("processor: %s\n" % chip)
+        f.write("python: %s\n" % platform.python_version())
+        f.write("repeats: %d (median reported)\n" % REPEATS)
+        f.write("timer: time.perf_counter\n")
 
+    raw = csv.writer(open(os.path.join(RESULTS, "raw_timings.csv"), "w", newline=""))
+    raw.writerow(["dataset", "n", "algorithm", "run", "seconds"])
+    summary_file = open(os.path.join(RESULTS, "summary.csv"), "w", newline="")
+    summary = csv.writer(summary_file)
+    summary.writerow(["dataset", "n", "algorithm", "median_s", "min_s", "max_s",
+                      "comparisons", "peak_memory_kb", "dist2", "correct"])
 
-def peak_mem(fn, pts):
-    tracemalloc.start()
-    fn(pts, validate_input=False)
-    _, peak = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
-    return peak
-
-
-def main(quick=False):
-    os.makedirs(OUT, exist_ok=True)
-    sizes = [s for s in SIZES if s <= (5000 if quick else 10**9)]
-    reps = 2 if quick else REPEATS
-    with open(os.path.join(OUT, "environment.txt"), "w") as f:
-        for k, v in env_info().items():
-            f.write("%s: %s\n" % (k, v))
-
-    raw = open(os.path.join(OUT, "raw_timings.csv"), "w", newline="")
-    rw = csv.writer(raw)
-    rw.writerow(["dataset", "n", "algorithm", "run", "seconds"])
-    summ = open(os.path.join(OUT, "summary.csv"), "w", newline="")
-    sw = csv.writer(summ)
-    sw.writerow(["dataset", "n", "algorithm", "median_s", "min_s", "max_s",
-                 "comparisons", "grid_ops", "peak_mem_kb", "dist2", "correct"])
-
-    for ds in DATASETS:
-        gen = G.GENERATORS[ds]
-        for n in sizes:
-            pts = validate(gen(n, 42))
-            answers = {}
-            for name, fn in ALGORITHMS.items():
+    for dataset, make in DATASETS.items():
+        for n in SIZES:
+            points = make(n)
+            answer = brute_force(points)[0] if n <= BRUTE_MAX else None
+            for name, algorithm in ALGORITHMS.items():
                 if name == "brute" and n > BRUTE_MAX:
                     continue
                 times = []
-                res = None
-                for k in range(reps):
-                    t, res = time_once(fn, pts)
-                    times.append(t)
-                    rw.writerow([ds, n, name, k, "%.6f" % t])
-                answers[name] = res
-                mem = peak_mem(fn, pts) // 1024 if n <= 50000 else ""
-                ref = answers.get("brute", answers.get("dc"))
-                correct = "oracle" if name == "brute" else (
-                    "PASS" if res.dist2 == ref.dist2 else "FAIL")
-                sw.writerow([ds, n, name, "%.6f" % statistics.median(times),
-                             "%.6f" % min(times), "%.6f" % max(times),
-                             res.comparisons, res.grid_ops, mem, res.dist2, correct])
-                print("%-14s n=%-7d %-6s median=%.4fs comps=%-9d %s" % (
-                    ds, n, name, statistics.median(times), res.comparisons, correct),
-                    flush=True)
-    raw.close(); summ.close()
+                for run in range(REPEATS):
+                    start = time.perf_counter()
+                    result = algorithm(points)
+                    times.append(time.perf_counter() - start)
+                    raw.writerow([dataset, n, name, run, "%.6f" % times[-1]])
+
+                tracemalloc.start()
+                algorithm(points)
+                peak_kb = tracemalloc.get_traced_memory()[1] // 1024
+                tracemalloc.stop()
+
+                if answer is None:
+                    correct = "not checked (n too big for brute)"
+                elif name == "brute":
+                    correct = "oracle"
+                else:
+                    correct = "PASS" if result[0] == answer else "FAIL"
+                median = statistics.median(times)
+                summary.writerow([dataset, n, name, "%.6f" % median, "%.6f" % min(times),
+                                  "%.6f" % max(times), result[3], peak_kb, result[0], correct])
+                print("%-14s n=%-7d %-6s median=%.5fs checks=%-8d %s"
+                      % (dataset, n, name, median, result[3], correct), flush=True)
+    summary_file.close()
 
 
 if __name__ == "__main__":
-    main(quick="--quick" in sys.argv)
+    main()

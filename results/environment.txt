@@ -1,6 +1,5 @@
-cpu: Apple M4
-os: macOS-27.2.1-arm64-arm-64bit
+machine: Darwin arm64
+processor: Apple M4
 python: 3.9.6
-implementation: CPython
-repeats: 5
-timer: time.perf_counter, gc disabled
+repeats: 5 (median reported)
+timer: time.perf_counter
