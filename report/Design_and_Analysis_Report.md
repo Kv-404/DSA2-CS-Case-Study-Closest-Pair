@@ -220,7 +220,7 @@ Points: P0(2,3) P1(12,30) P2(40,50) P3(5,1) P4(12,10) P5(3,4)
 | lattice | 3 200 | 0.762 | 0.0136 | 0.00661 | 2 944 | 32 049 | 321 / 617 | ✅ |
 | lattice | 200 000 | – | 1.264 | 0.727 | 193 216 | 2 000 385 | – | ✅ |
 
-Full table: `results/summary.csv` (192 rows). Raw runs: `results/raw_timings.csv` (960 rows). **0 FAIL rows.**
+Full table: `results/summary.csv` (168 rows). Raw runs: `results/raw_timings.csv` (840 rows). **0 FAIL rows.**
 Run-to-run spread (max−min)/median was under 6 % for n ≥ 1000, except one grid point (11.7 % at n = 100 000).
 
 ## B.3 Graphs and what they show

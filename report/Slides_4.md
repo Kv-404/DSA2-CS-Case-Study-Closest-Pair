@@ -22,7 +22,7 @@
 ---
 ## Slide 3 — Evidence (Apple M4, CPython 3.9, median of 5)
 - n = 3200: brute 0.78 s · D&C 0.014 s (56×) · grid 0.006 s (129×).
-- n = 200 000: D&C 1.44 s · grid 0.52 s. All 192 configs correct vs oracle (0 FAIL).
+- n = 200 000: D&C 1.44 s · grid 0.52 s. All 168 configs correct vs oracle (0 FAIL).
 - D&C time / (n log n) flat at 370–410 ns → theory confirmed.
 - Brute force wins for n ≤ 32 (overhead); vertical-line input is D&C's worst (+11 %).
 *Visual: fig1_runtime_loglog.png + fig2_normalised.png.*
