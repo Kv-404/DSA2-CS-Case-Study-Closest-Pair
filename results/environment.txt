@@ -1,0 +1,6 @@
+cpu: Apple M4
+os: macOS-27.2.1-arm64-arm-64bit
+python: 3.9.6
+implementation: CPython
+repeats: 5
+timer: time.perf_counter, gc disabled
