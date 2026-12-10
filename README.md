@@ -56,9 +56,18 @@ Re-run the speed test (about 1–2 minutes, overwrites `results/`):
 python3 bench/benchmark.py
 ```
 
-Redraw the graphs (needs matplotlib):
+To undo the speed test and get back the original results:
 ```bash
-pip install matplotlib
+git checkout -- results/
+```
+
+Redraw the graphs. First install matplotlib (only once):
+```bash
+python3 -m pip install --user matplotlib
+```
+
+Then draw the 2 graphs into `results/`:
+```bash
 python3 bench/plot.py
 ```
 

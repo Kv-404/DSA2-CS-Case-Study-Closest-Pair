@@ -1,6 +1,6 @@
 """
 Draw 2 graphs from results/summary.csv. Needs matplotlib:
-    pip install matplotlib
+    python3 -m pip install --user matplotlib
     python3 bench/plot.py
 """
 import csv
