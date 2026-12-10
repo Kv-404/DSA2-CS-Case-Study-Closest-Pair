@@ -9,6 +9,7 @@ Find the two closest points out of n points on a map, using **brute force** (O(n
 | `src/closest_pair.py` | The two algorithms: `brute_force` and `divide_conquer` |
 | `src/generators.py` | Makes test points (random, all on one vertical line, a grid) |
 | `src/cli.py` | Reads points from a file and prints the closest pair |
+| `src/compare.py` | Makes random points and runs both algorithms side by side |
 | `tests/test_closest_pair.py` | 12 correctness tests |
 | `tests/data/` | Small input files + `expected_outputs.md` (answer key) |
 | `bench/benchmark.py` | Speed test: writes `results/*.csv` |
@@ -23,9 +24,31 @@ Run all tests:
 python3 -m unittest discover -s tests -v
 ```
 
-Solve the example file (use `--algo brute` for brute force):
+Run each test file (use `--algo brute` instead of `--algo dc` for brute force):
+
+The 6-point hand-worked example. Expected: #0 (2, 3) and #5 (3, 4), distance 1.414214
 ```bash
 python3 src/cli.py tests/data/sample6.txt --algo dc
+```
+
+Duplicate points. Expected: #0 (1, 1) and #2 (1, 1), distance 0
+```bash
+python3 src/cli.py tests/data/duplicates.txt --algo dc
+```
+
+Only 1 point. Expected: `invalid input: need at least 2 points`
+```bash
+python3 src/cli.py tests/data/invalid_one_point.txt --algo dc
+```
+
+A NaN coordinate. Expected: `invalid input: bad coordinate in point (1, nan)`
+```bash
+python3 src/cli.py tests/data/invalid_nan.txt --algo dc
+```
+
+Random points, both algorithms side by side (number of points is optional, default 1000):
+```bash
+python3 src/compare.py 1000
 ```
 
 Re-run the speed test (about 1–2 minutes, overwrites `results/`):
